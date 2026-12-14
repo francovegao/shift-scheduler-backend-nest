@@ -245,6 +245,9 @@ export class UsersService {
     search?: string,
     sortBy?: string,
     sortOrder?: 'asc' | 'desc',
+    status?: string,
+    canViewAllCompanies?: string,
+    canViewPayRates?: string,
   ) {
     const { page = 1, limit = 10 } = paginationDto;
     const skip = (page - 1) * limit;
@@ -273,6 +276,31 @@ export class UsersService {
       ];
     }
 
+    if (status === 'no-profile') {
+      where.pharmacistProfile = { is: null };
+      if (
+        canViewAllCompanies === 'true' ||
+        canViewAllCompanies === 'false' ||
+        canViewPayRates === 'true' ||
+        canViewPayRates === 'false'
+      ) {
+        where.id = { in: [] };
+      }
+    } else {
+      const profileWhere: Record<string, boolean> = {};
+      if (status === 'approved') profileWhere.approved = true;
+      if (status === 'pending') profileWhere.approved = false;
+      if (canViewAllCompanies === 'true' || canViewAllCompanies === 'false') {
+        profileWhere.canViewAllCompanies = canViewAllCompanies === 'true';
+      }
+      if (canViewPayRates === 'true' || canViewPayRates === 'false') {
+        profileWhere.canViewPayRates = canViewPayRates === 'true';
+      }
+      if (Object.keys(profileWhere).length > 0) {
+        where.pharmacistProfile = { is: profileWhere };
+      }
+    }
+
     //Sort filters
     let orderBy: any = [];
 
@@ -285,6 +313,9 @@ export class UsersService {
           break;
         case 'lastName':
           orderBy = [{ lastName: direction }];
+          break;
+        case 'createdAt':
+          orderBy = [{ createdAt: direction }];
           break;
         default:
           orderBy = [{ createdAt: 'desc' }];

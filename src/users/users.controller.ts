@@ -88,18 +88,39 @@ export class UsersController {
   @ApiQuery({ name: 'search', required: false, type: String })
   @ApiQuery({ name: 'sortBy', required: false, type: String })
   @ApiQuery({ name: 'sortOrder', required: false, type: String })
+  @ApiQuery({
+    name: 'status',
+    required: false,
+    enum: ['approved', 'pending', 'no-profile'],
+  })
+  @ApiQuery({
+    name: 'canViewAllCompanies',
+    required: false,
+    enum: ['true', 'false'],
+  })
+  @ApiQuery({
+    name: 'canViewPayRates',
+    required: false,
+    enum: ['true', 'false'],
+  })
   @ApiOkResponse({ type: UserEntity, isArray: true })
   findPharmacists(
     @Query() paginationDto: PaginationDto,
     @Query('search') search?: string,
     @Query('sortBy') sortBy?: string,
     @Query('sortOrder') sortOrder?: 'asc' | 'desc',
+    @Query('status') status?: string,
+    @Query('canViewAllCompanies') canViewAllCompanies?: string,
+    @Query('canViewPayRates') canViewPayRates?: string,
   ) {
     return this.usersService.findPharmacists(
       paginationDto,
       search,
       sortBy,
       sortOrder,
+      status,
+      canViewAllCompanies,
+      canViewPayRates,
     );
   }
 
