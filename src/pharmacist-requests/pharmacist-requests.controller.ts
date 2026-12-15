@@ -49,8 +49,8 @@ export class PharmacistRequestsController {
   @UseGuards(FirebaseAuthGuard)
   @ApiBearerAuth()
   @ApiOkResponse({ type: PharmacistRequestsEntity, isArray: true })
-  findAll(@Query() paginationDto: PaginationDto) {
-    return this.pharmacistRequestsService.findAll(paginationDto);
+  findAll(@Query() paginationDto: PaginationDto, @Query('status') status?: string) {
+    return this.pharmacistRequestsService.findAll(paginationDto, status);
   }
 
   @Get(':id')

@@ -167,16 +167,19 @@ export class ShiftsController {
   @UseGuards(FirebaseAuthGuard)
   @ApiBearerAuth()
   @ApiQuery({ name: 'date', required: false, type: String })
+  @ApiQuery({ name: 'openOnly', required: false, type: Boolean })
   @ApiOkResponse({ type: ShiftEntity, isArray: true })
   findShiftsByDate(
     @CurrentUser() currentUser,
     @Query() paginationDto: PaginationDto,
     @Query('date') date?: string,
+    @Query('openOnly') openOnly?: string,
   ) {
     return this.shiftsService.findShiftsByDate(
       currentUser,
       paginationDto,
       date,
+      openOnly === 'true',
     );
   }
 

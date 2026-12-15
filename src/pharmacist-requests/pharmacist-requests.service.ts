@@ -87,11 +87,11 @@ export class PharmacistRequestsService {
     return pharmacistRequest;
   }
 
-  async findAll(paginationDto: PaginationDto) {
+  async findAll(paginationDto: PaginationDto, status?: string) {
     const { page = 1, limit = 10 } = paginationDto;
     const skip = (page - 1) * limit;
 
-    const where: any = {};
+    const where: any = status ? { status } : {};
 
     const include: any = {
       submittedBy: {

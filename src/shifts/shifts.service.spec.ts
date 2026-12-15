@@ -89,3 +89,40 @@ describe('ShiftsService.findPharmacistShifts', () => {
     expect(result.data[0].payRate).toBe('No Data');
   });
 });
+
+describe('ShiftsService.findShiftsByDate', () => {
+  it('filters the admin date list to published open shifts when requested and counts the same result set', async () => {
+    const prisma: any = {
+      shift: {
+        findMany: jest.fn().mockResolvedValue([]),
+        count: jest.fn().mockResolvedValue(12),
+      },
+    };
+    const service = new ShiftsService(prisma, {} as any, {} as any);
+
+    const result = await service.findShiftsByDate(
+      { id: 'admin-1', role: 'admin' },
+      { page: 1, limit: 10 },
+      '2026-12-15',
+      true,
+    );
+
+    const listArgs = prisma.shift.findMany.mock.calls[0][0];
+    expect(listArgs.where.AND).toContainEqual({ status: 'open', published: true });
+    expect(listArgs).toMatchObject({ take: 10, orderBy: { startTime: 'asc' } });
+    expect(prisma.shift.count.mock.calls[0][0].where).toBe(listArgs.where);
+    expect(result.meta.totalItems).toBe(12);
+  });
+
+  it('preserves the unfiltered admin date list by default', async () => {
+    const prisma: any = {
+      shift: {
+        findMany: jest.fn().mockResolvedValue([]),
+        count: jest.fn().mockResolvedValue(0),
+      },
+    };
+    const service = new ShiftsService(prisma, {} as any, {} as any);
+    await service.findShiftsByDate({ id: 'admin-1', role: 'admin' }, { page: 1 }, '2026-12-15');
+    expect(prisma.shift.findMany.mock.calls[0][0].where.AND).not.toContainEqual({ status: 'open', published: true });
+  });
+});

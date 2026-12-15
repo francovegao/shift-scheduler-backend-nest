@@ -837,12 +837,14 @@ export class ShiftsService {
     currentUser: any,
     paginationDto: PaginationDto,
     date?: string,
+    openOnly = false,
   ) {
     const { page = 1, limit = 10 } = paginationDto;
     const skip = (page - 1) * limit;
 
     // Build dynamic filters
     const where: any = { AND: [] };
+    if (openOnly) where.AND.push({ status: 'open', published: true });
 
     let pharmacist: any = null;
 
@@ -906,6 +908,7 @@ export class ShiftsService {
         include,
         skip,
         take: limit,
+        orderBy: { startTime: 'asc' },
       }),
       this.prisma.shift.count({ where }),
     ]);

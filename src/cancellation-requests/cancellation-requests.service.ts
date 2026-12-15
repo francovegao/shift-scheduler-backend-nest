@@ -28,11 +28,11 @@ export class CancellationRequestsService {
     return cancellationRequest;
   }
 
-  async findAll(paginationDto: PaginationDto) {
+  async findAll(paginationDto: PaginationDto, status?: string) {
     const { page = 1, limit = 10 } = paginationDto;
     const skip = (page - 1) * limit;
 
-    const where: any = {};
+    const where: any = status ? { status } : {};
 
     const include: any = {
       shift: {
@@ -75,7 +75,13 @@ export class CancellationRequestsService {
   }
 
   findOne(id: string) {
-    return this.prisma.shiftCancellationRequest.findUnique({ where: { id } });
+    return this.prisma.shiftCancellationRequest.findUnique({
+      where: { id },
+      include: {
+        shift: { include: { company: true, location: true } },
+        pharmacist: { include: { user: true } },
+      },
+    });
   }
 
   async process(

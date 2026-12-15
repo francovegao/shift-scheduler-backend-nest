@@ -47,8 +47,8 @@ export class CancellationRequestsController {
   @UseGuards(FirebaseAuthGuard)
   @ApiBearerAuth()
   @ApiOkResponse({ type: CancellationRequestsEntity, isArray: true })
-  findAll(@Query() paginationDto: PaginationDto) {
-    return this.cancellationRequestsService.findAll(paginationDto);
+  findAll(@Query() paginationDto: PaginationDto, @Query('status') status?: string) {
+    return this.cancellationRequestsService.findAll(paginationDto, status);
   }
 
   @Get(':id')
