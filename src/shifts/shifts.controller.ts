@@ -72,6 +72,12 @@ export class ShiftsController {
   @ApiQuery({ name: 'sortBy', required: false, type: String })
   @ApiQuery({ name: 'sortOrder', required: false, type: String })
   @ApiQuery({ name: 'timeFilter', required: false, enum: ['upcoming', 'past'] })
+  @ApiQuery({
+    name: 'localDate',
+    required: false,
+    type: String,
+    description: 'Shift company-local date (YYYY-MM-DD)',
+  })
   @ApiOkResponse({ type: ShiftEntity, isArray: true })
   findAll(
     @CurrentUser() currentUser,
@@ -90,6 +96,7 @@ export class ShiftsController {
     @Query('sortBy') sortBy?: string,
     @Query('sortOrder') sortOrder?: 'asc' | 'desc',
     @Query('timeFilter') timeFilter?: 'upcoming' | 'past',
+    @Query('localDate') localDate?: string,
   ) {
     return this.shiftsService.findAll(
       currentUser,
@@ -108,6 +115,7 @@ export class ShiftsController {
       sortBy,
       sortOrder,
       timeFilter,
+      localDate,
     );
   }
 
@@ -163,10 +171,29 @@ export class ShiftsController {
     );
   }
 
+  @Get('/availability')
+  @UseGuards(FirebaseAuthGuard)
+  @ApiBearerAuth()
+  @ApiQuery({ name: 'month', required: true, type: String })
+  @ApiOkResponse({
+    description: 'Published open shift counts by company-local date',
+  })
+  findOpenShiftAvailability(
+    @CurrentUser() currentUser,
+    @Query('month') month: string,
+  ) {
+    return this.shiftsService.findOpenShiftAvailability(currentUser, month);
+  }
+
   @Get('/date')
   @UseGuards(FirebaseAuthGuard)
   @ApiBearerAuth()
-  @ApiQuery({ name: 'date', required: false, type: String })
+  @ApiQuery({
+    name: 'date',
+    required: false,
+    type: String,
+    description: 'Shift company-local date (YYYY-MM-DD)',
+  })
   @ApiQuery({ name: 'openOnly', required: false, type: Boolean })
   @ApiOkResponse({ type: ShiftEntity, isArray: true })
   findShiftsByDate(

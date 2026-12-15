@@ -22,6 +22,12 @@ import { NotifyUsersDto } from 'src/email/dto/notify-users.dto';
 import { RequestShiftCancelDto } from 'src/email/dto/request-cancellation.dto';
 import { CreateBulkShiftsDto } from './dto/create-bulk-shifts.dto';
 import { Prisma } from 'generated/prisma/client';
+import {
+  localCalendarPeriodFilter,
+  nextCalendarDate,
+  parseCalendarDate,
+} from './local-calendar-date';
+import { toCompanyWallClockISO } from './shift-wall-clock.interceptor';
 
 @Injectable()
 export class ShiftsService {
@@ -30,6 +36,18 @@ export class ShiftsService {
     private eventEmitter: EventEmitter2,
     private emailService: EmailService,
   ) {}
+
+  private async localPeriodFilter(
+    startDate: string,
+    endDate: string,
+    allowedCompanyIds?: string[],
+  ) {
+    const companies = await this.prisma.company.findMany({
+      where: allowedCompanyIds ? { id: { in: allowedCompanyIds } } : undefined,
+      select: { id: true, timezone: true },
+    });
+    return localCalendarPeriodFilter(companies, startDate, endDate);
+  }
 
   //CRUD operations
   async create(createShiftDto: CreateShiftDto) {
@@ -271,6 +289,7 @@ export class ShiftsService {
     sortBy?: string,
     sortOrder?: 'asc' | 'desc',
     timeFilter?: 'upcoming' | 'past',
+    localDate?: string,
   ) {
     const { page = 1, limit = 10 } = paginationDto;
     const skip = (page - 1) * limit;
@@ -476,6 +495,13 @@ export class ShiftsService {
           ...(parsedEnd && { lte: parsedEnd }),
         },
       });
+    }
+
+    if (localDate) {
+      const date = parseCalendarDate(localDate);
+      where.AND.push(
+        await this.localPeriodFilter(date, nextCalendarDate(date)),
+      );
     }
 
     //Upcoming and Past filters
@@ -885,21 +911,22 @@ export class ShiftsService {
       workLogs: true,
     };
 
-    //Search filter
+    // A calendar day is the day at each shift's company, not the server's day.
     if (date) {
-      const startDate = new Date(date);
-      const endDate = new Date(date);
-
-      where.AND.push({
-        OR: [
-          {
-            startTime: {
-              gte: new Date(startDate.setHours(0, 0, 0, 0)),
-              lte: new Date(endDate.setHours(23, 59, 59, 999)),
-            },
-          },
-        ],
-      });
+      const localDate = parseCalendarDate(date);
+      const allowedCompanyIds =
+        pharmacist && !pharmacist.canViewAllCompanies
+          ? pharmacist.companyPermissions.map(
+              (permission) => permission.companyId,
+            )
+          : undefined;
+      where.AND.push(
+        await this.localPeriodFilter(
+          localDate,
+          nextCalendarDate(localDate),
+          allowedCompanyIds,
+        ),
+      );
     }
 
     const [shifts, total] = await Promise.all([
@@ -943,6 +970,61 @@ export class ShiftsService {
     };
 
     return response;
+  }
+
+  async findOpenShiftAvailability(currentUser: any, month: string) {
+    if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) {
+      throw new BadRequestException('Month must use YYYY-MM format');
+    }
+
+    const startDate = parseCalendarDate(`${month}-01`);
+    const nextMonth = new Date(`${startDate}T00:00:00.000Z`);
+    nextMonth.setUTCMonth(nextMonth.getUTCMonth() + 1);
+    const endDate = nextMonth.toISOString().slice(0, 10);
+    const where: any = { AND: [{ status: 'open', published: true }] };
+    let allowedCompanyIds: string[] | undefined;
+
+    if (currentUser.role === 'relief_pharmacist') {
+      const pharmacist = await this.prisma.pharmacistProfile.findUnique({
+        where: { userId: currentUser.id },
+        include: { companyPermissions: true },
+      });
+      if (!pharmacist)
+        throw new NotFoundException('Pharmacist profile not found');
+      if (!pharmacist.canViewAllCompanies) {
+        allowedCompanyIds = pharmacist.companyPermissions.map(
+          (permission) => permission.companyId,
+        );
+      }
+    } else if (currentUser.role === 'pharmacy_manager') {
+      allowedCompanyIds = [currentUser.companyId];
+    } else if (currentUser.role === 'location_manager') {
+      where.AND.push({ locationId: currentUser.locationId });
+    } else if (currentUser.role !== 'admin') {
+      throw new ForbiddenException('Open shift availability is not available');
+    }
+
+    where.AND.push(
+      await this.localPeriodFilter(startDate, endDate, allowedCompanyIds),
+    );
+    const shifts = await this.prisma.shift.findMany({
+      where,
+      select: { startTime: true, company: { select: { timezone: true } } },
+    });
+    const counts = new Map<string, number>();
+    for (const shift of shifts) {
+      const date = toCompanyWallClockISO(
+        shift.startTime,
+        shift.company.timezone,
+      ).slice(0, 10);
+      counts.set(date, (counts.get(date) ?? 0) + 1);
+    }
+
+    return {
+      data: [...counts.entries()]
+        .sort(([left], [right]) => left.localeCompare(right))
+        .map(([date, count]) => ({ date, count })),
+    };
   }
 
   async findLatestShifts(
